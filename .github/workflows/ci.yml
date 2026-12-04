@@ -66,7 +66,8 @@ jobs:
 
       - name: Set up cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
-        uses: ./.github/actions/cloudsmith-keyring
+        id: keyring
+        uses: $/.github/actions/cloudsmith-keyring
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -92,6 +93,7 @@ jobs:
           CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
           CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
           CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          CLOUDSMITH_CLI_PATH: ${{ steps.keyring.outputs.cli-executable }}
           CLOUDSMITH_INDEX_URL: https://token@${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}/basic/${{ secrets.CLOUDSMITH_DEPS_ORG }}/${{ secrets.CLOUDSMITH_DEPS_REPO }}/python/simple/
         run: |
           mise exec -- uv export --locked --offline --group dev --output-file "${RUNNER_TEMP}/requirements.txt"
@@ -135,7 +137,8 @@ jobs:
 
       - name: Set up cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
-        uses: ./.github/actions/cloudsmith-keyring
+        id: keyring
+        uses: $/.github/actions/cloudsmith-keyring
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -154,6 +157,7 @@ jobs:
           CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
           CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
           CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          CLOUDSMITH_CLI_PATH: ${{ steps.keyring.outputs.cli-executable }}
           CLOUDSMITH_INDEX_URL: https://token@${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}/basic/${{ secrets.CLOUDSMITH_DEPS_ORG }}/${{ secrets.CLOUDSMITH_DEPS_REPO }}/python/simple/
         run: |
           mise exec -- uv export --locked --offline --group dev --output-file "${RUNNER_TEMP}/requirements.txt"
@@ -189,7 +193,8 @@ jobs:
 
       - name: Set up cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
-        uses: ./.github/actions/cloudsmith-keyring
+        id: keyring
+        uses: $/.github/actions/cloudsmith-keyring
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -212,6 +217,7 @@ jobs:
           CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
           CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
           CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          CLOUDSMITH_CLI_PATH: ${{ steps.keyring.outputs.cli-executable }}
           UV_DEFAULT_INDEX: https://token@${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}/basic/${{ secrets.CLOUDSMITH_DEPS_ORG }}/${{ secrets.CLOUDSMITH_DEPS_REPO }}/python/simple/
           UV_KEYRING_PROVIDER: subprocess
         run: |

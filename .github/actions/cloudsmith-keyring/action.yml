@@ -18,11 +18,17 @@ inputs:
     description: Cloudsmith download domain that serves the Python index.
     required: true
 
+outputs:
+  cli-executable:
+    description: Absolute path to the Cloudsmith CLI executable. Set CLOUDSMITH_CLI_PATH to it for cloudsmith-keyring.
+    value: ${{ steps.cli.outputs.executable }}
+
 runs:
   using: composite
   steps:
     - name: Install the Cloudsmith CLI
-      uses: cloudsmith-io/cloudsmith-cli-action@3efe6b9471642fbe111d3dd158894310b3457e56 # v3.4.1
+      id: cli
+      uses: $/.github/actions/install-cloudsmith-cli
 
     # keyring is not installed yet, so this one install puts the token in the index URL.
     - name: Install keyring with cloudsmith-keyring
@@ -34,9 +40,10 @@ runs:
         CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
         CLOUDSMITH_REPO: ${{ inputs.repository }}
         DOWNLOAD_DOMAIN: ${{ inputs.download-domain }}
+        CLOUDSMITH_CLI: ${{ steps.cli.outputs.executable }}
       run: |
         set -euo pipefail
-        token="$(cloudsmith credential-helper generic | jq -r .password)"
+        token="$("${CLOUDSMITH_CLI}" credential-helper generic | jq -r .password)"
         echo "::add-mask::${token}"
         mise exec -- uv tool install keyring \
           --with "git+https://github.com/cloudsmith-labs/cloudsmith-keyring@8a558b3be85f00717db1f8ef8b154edbc0e4f796" \
