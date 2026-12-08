@@ -67,7 +67,7 @@ jobs:
       - name: Set up cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
         id: keyring
-        uses: $/.github/actions/cloudsmith-keyring
+        uses: ./.github/actions/cloudsmith-keyring
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -138,7 +138,7 @@ jobs:
       - name: Set up cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
         id: keyring
-        uses: $/.github/actions/cloudsmith-keyring
+        uses: ./.github/actions/cloudsmith-keyring
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -194,7 +194,7 @@ jobs:
       - name: Set up cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
         id: keyring
-        uses: $/.github/actions/cloudsmith-keyring
+        uses: ./.github/actions/cloudsmith-keyring
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
