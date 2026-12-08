@@ -21,30 +21,32 @@ inputs:
 outputs:
   cli-executable:
     description: Absolute path to the Cloudsmith CLI executable. Set CLOUDSMITH_CLI_PATH to it for cloudsmith-keyring.
-    value: ${{ steps.cli.outputs.executable }}
+    value: ${{ steps.cli.outputs.cli-path }}
 
 runs:
   using: composite
   steps:
+    # The commit is unreleased (cloudsmith-io/cloudsmith-cli-action#68). Pin the release tag after it is released.
     - name: Install the Cloudsmith CLI
       id: cli
-      uses: $/.github/actions/install-cloudsmith-cli
+      uses: cloudsmith-io/cloudsmith-cli-action@4e28851a6a46749b89079390896177df331177f3
+      with:
+        api-host: ${{ inputs.api-host }}
+        oidc-namespace: ${{ inputs.workspace }}
+        oidc-service-slug: ${{ inputs.service-slug }}
+        export-auth-token: "true"
+        configure-environment: "false"
 
     # keyring is not installed yet, so this one install puts the token in the index URL.
     - name: Install keyring with cloudsmith-keyring
       shell: bash
       env:
-        CLOUDSMITH_API_HOST: https://${{ inputs.api-host }}
         CLOUDSMITH_ORG: ${{ inputs.workspace }}
-        CLOUDSMITH_SERVICE_SLUG: ${{ inputs.service-slug }}
-        CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
         CLOUDSMITH_REPO: ${{ inputs.repository }}
         DOWNLOAD_DOMAIN: ${{ inputs.download-domain }}
-        CLOUDSMITH_CLI: ${{ steps.cli.outputs.executable }}
+        CLOUDSMITH_TOKEN: ${{ steps.cli.outputs.oidc-token }}
       run: |
         set -euo pipefail
-        token="$("${CLOUDSMITH_CLI}" credential-helper generic | jq -r .password)"
-        echo "::add-mask::${token}"
         mise exec -- uv tool install keyring \
           --with "git+https://github.com/cloudsmith-labs/cloudsmith-keyring@8a558b3be85f00717db1f8ef8b154edbc0e4f796" \
-          --default-index "https://token:${token}@${DOWNLOAD_DOMAIN}/basic/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/python/simple/"
+          --default-index "https://token:${CLOUDSMITH_TOKEN}@${DOWNLOAD_DOMAIN}/basic/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/python/simple/"
