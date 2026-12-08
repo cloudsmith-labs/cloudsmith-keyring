@@ -67,7 +67,7 @@ jobs:
       - name: Set up cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
         id: keyring
-        uses: ./.github/actions/cloudsmith-keyring
+        uses: $/.github/actions/cloudsmith-keyring
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -138,7 +138,7 @@ jobs:
       - name: Set up cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
         id: keyring
-        uses: ./.github/actions/cloudsmith-keyring
+        uses: $/.github/actions/cloudsmith-keyring
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -194,7 +194,7 @@ jobs:
       - name: Set up cloudsmith-keyring
         if: env.CLOUDSMITH_DEPS == 'true'
         id: keyring
-        uses: ./.github/actions/cloudsmith-keyring
+        uses: $/.github/actions/cloudsmith-keyring
         with:
           api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
           workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
@@ -208,6 +208,9 @@ jobs:
 
       - name: Check the distribution metadata
         if: env.CLOUDSMITH_DEPS != 'true'
+        env:
+          # uv tool commands do not read the project settings, so they need the cutoff of pyproject.toml here.
+          UV_EXCLUDE_NEWER: 7 days
         run: mise exec -- uvx twine check --strict dist/*
 
       - name: Build and check the distributions with Cloudsmith dependencies
