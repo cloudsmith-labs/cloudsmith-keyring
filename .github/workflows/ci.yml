@@ -35,6 +35,11 @@ jobs:
     # version — so all the matrix legs tested the same interpreter.
     env:
       MISE_PYTHON_VERSION: ${{ matrix.python-version }}
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
+
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Check out the repository
@@ -59,13 +64,42 @@ jobs:
             exit 1
           fi
 
+      - name: Set up cloudsmith-keyring
+        if: env.CLOUDSMITH_DEPS == 'true'
+        id: keyring
+        uses: $/.github/actions/cloudsmith-keyring
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          repository: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          download-domain: ${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}
+
       # `--python` is explicit because MISE_PYTHON_VERSION alone is not
       # enough: uv does its own interpreter discovery and, satisfying only
       # `requires-python = ">=3.10"`, will happily build the venv with a
       # newer Python it finds on the system. Verified locally — without
       # this, the 3.10 leg resolved mise's 3.10 and then tested on 3.14.
       - name: Install dependencies
+        if: env.CLOUDSMITH_DEPS != 'true'
         run: mise exec -- uv sync --locked --group dev --python "$(mise which python)"
+
+      # uv.lock names PyPI, so `uv sync --locked` refuses another index. The
+      # export checks the lockfile offline and keeps the hashes of the lockfile.
+      - name: Install dependencies from Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        env:
+          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          CLOUDSMITH_CLI_PATH: ${{ steps.keyring.outputs.cli-executable }}
+          CLOUDSMITH_INDEX_URL: https://token@${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}/basic/${{ secrets.CLOUDSMITH_DEPS_ORG }}/${{ secrets.CLOUDSMITH_DEPS_REPO }}/python/simple/
+        run: |
+          mise exec -- uv export --locked --offline --group dev --output-file "${RUNNER_TEMP}/requirements.txt"
+          mise exec -- uv venv --python "$(mise which python)"
+          mise exec -- uv pip sync --keyring-provider subprocess --default-index "${CLOUDSMITH_INDEX_URL}" "${RUNNER_TEMP}/requirements.txt"
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
 
       # Re-checked inside the venv: `uv sync` picks the interpreter, and a
       # stale .venv or a resolver fallback could still run a different one.
@@ -86,6 +120,11 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
 
     steps:
       - name: Check out the repository
@@ -96,8 +135,35 @@ jobs:
       - name: Set up the toolchain with mise
         uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
+      - name: Set up cloudsmith-keyring
+        if: env.CLOUDSMITH_DEPS == 'true'
+        id: keyring
+        uses: $/.github/actions/cloudsmith-keyring
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          repository: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          download-domain: ${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}
+
       - name: Install dependencies
+        if: env.CLOUDSMITH_DEPS != 'true'
         run: mise exec -- uv sync --locked --group dev
+
+      - name: Install dependencies from Cloudsmith
+        if: env.CLOUDSMITH_DEPS == 'true'
+        env:
+          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          CLOUDSMITH_CLI_PATH: ${{ steps.keyring.outputs.cli-executable }}
+          CLOUDSMITH_INDEX_URL: https://token@${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}/basic/${{ secrets.CLOUDSMITH_DEPS_ORG }}/${{ secrets.CLOUDSMITH_DEPS_REPO }}/python/simple/
+        run: |
+          mise exec -- uv export --locked --offline --group dev --output-file "${RUNNER_TEMP}/requirements.txt"
+          mise exec -- uv venv
+          mise exec -- uv pip sync --keyring-provider subprocess --default-index "${CLOUDSMITH_INDEX_URL}" "${RUNNER_TEMP}/requirements.txt"
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
 
       # prek runs .pre-commit-config.yaml; it comes from mise, so there is no
       # hook runner in the Python dev dependencies.
@@ -107,6 +173,11 @@ jobs:
   build:
     name: Build distributions
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CLOUDSMITH_DEPS: ${{ secrets.CLOUDSMITH_DEPS_API_HOST != '' }}
 
     steps:
       - name: Check out the repository
@@ -120,8 +191,38 @@ jobs:
           # A poisoned cache entry restored here would end up in a release artifact.
           cache: false
 
+      - name: Set up cloudsmith-keyring
+        if: env.CLOUDSMITH_DEPS == 'true'
+        id: keyring
+        uses: $/.github/actions/cloudsmith-keyring
+        with:
+          api-host: ${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          workspace: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          repository: ${{ secrets.CLOUDSMITH_DEPS_REPO }}
+          service-slug: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          download-domain: ${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}
+
       - name: Build the sdist and wheel
+        if: env.CLOUDSMITH_DEPS != 'true'
         run: mise exec -- uv build
 
       - name: Check the distribution metadata
+        if: env.CLOUDSMITH_DEPS != 'true'
+        env:
+          # uv tool commands do not read the project settings, so they need the cutoff of pyproject.toml here.
+          UV_EXCLUDE_NEWER: 7 days
         run: mise exec -- uvx twine check --strict dist/*
+
+      - name: Build and check the distributions with Cloudsmith dependencies
+        if: env.CLOUDSMITH_DEPS == 'true'
+        env:
+          CLOUDSMITH_API_HOST: https://${{ secrets.CLOUDSMITH_DEPS_API_HOST }}
+          CLOUDSMITH_ORG: ${{ secrets.CLOUDSMITH_DEPS_ORG }}
+          CLOUDSMITH_SERVICE_SLUG: ${{ secrets.CLOUDSMITH_DEPS_SERVICE_SLUG }}
+          CLOUDSMITH_OIDC_AUDIENCE: https://github.com/${{ github.repository_owner }}
+          CLOUDSMITH_CLI_PATH: ${{ steps.keyring.outputs.cli-executable }}
+          UV_DEFAULT_INDEX: https://token@${{ secrets.CLOUDSMITH_DEPS_DOWNLOAD_DOMAIN }}/basic/${{ secrets.CLOUDSMITH_DEPS_ORG }}/${{ secrets.CLOUDSMITH_DEPS_REPO }}/python/simple/
+          UV_KEYRING_PROVIDER: subprocess
+        run: |
+          mise exec -- uv build
+          mise exec -- uvx twine check --strict dist/*

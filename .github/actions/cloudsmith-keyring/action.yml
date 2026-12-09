@@ -1,0 +1,51 @@
+name: Set up cloudsmith-keyring
+description: Install the Cloudsmith CLI, and the keyring CLI with cloudsmith-keyring, so that uv gets Cloudsmith credentials through keyring.
+
+inputs:
+  api-host:
+    description: Cloudsmith API host, without the scheme.
+    required: true
+  workspace:
+    description: Cloudsmith workspace of the dependency repository.
+    required: true
+  repository:
+    description: Cloudsmith dependency repository.
+    required: true
+  service-slug:
+    description: Cloudsmith service account that the GitHub OIDC token is exchanged for.
+    required: true
+  download-domain:
+    description: Cloudsmith download domain that serves the Python index.
+    required: true
+
+outputs:
+  cli-executable:
+    description: Absolute path to the Cloudsmith CLI executable. Set CLOUDSMITH_CLI_PATH to it for cloudsmith-keyring.
+    value: ${{ steps.cli.outputs.cli-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the Cloudsmith CLI
+      id: cli
+      uses: cloudsmith-io/cloudsmith-cli-action@b8b25737af58a0fbd0123926518dd334d23c4d5c # v3.5.0
+      with:
+        api-host: ${{ inputs.api-host }}
+        oidc-namespace: ${{ inputs.workspace }}
+        oidc-service-slug: ${{ inputs.service-slug }}
+        export-auth-token: "true"
+        configure-environment: "false"
+
+    # keyring is not installed yet, so this one install puts the token in the index URL.
+    - name: Install keyring with cloudsmith-keyring
+      shell: bash
+      env:
+        CLOUDSMITH_ORG: ${{ inputs.workspace }}
+        CLOUDSMITH_REPO: ${{ inputs.repository }}
+        DOWNLOAD_DOMAIN: ${{ inputs.download-domain }}
+        CLOUDSMITH_TOKEN: ${{ steps.cli.outputs.oidc-token }}
+      run: |
+        set -euo pipefail
+        mise exec -- uv tool install keyring \
+          --with "git+https://github.com/cloudsmith-labs/cloudsmith-keyring@8a558b3be85f00717db1f8ef8b154edbc0e4f796" \
+          --default-index "https://token:${CLOUDSMITH_TOKEN}@${DOWNLOAD_DOMAIN}/basic/${CLOUDSMITH_ORG}/${CLOUDSMITH_REPO}/python/simple/"
